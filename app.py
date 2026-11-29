@@ -63,32 +63,36 @@ def reset_booking():
         st.session_state.pop(key, None)
 
 # Small display helpers (shared by screens)
-def price_label(category):
-    """Text for the price table: 'Free', '$32.00 (20% off)' or '$40.00'."""
-    details = CATEGORIES[category]
-    if details["free"]:
-        return "Free"
-    price = format_money(calculate_ticket_price(category, False))
-    if details["discounted"]:
-        return f"{price} ({round(DISCOUNT_RATE * 100)}% off)"
-    return price
+def price_tiers():
+    """(name, ages, price_text, note) per category for the price cards, built from config."""
+    tiers = []
+    for category, details in CATEGORIES.items():
+        if details["free"]:
+            price_text = ":green[FREE]"
+        else:
+            price_text = f":primary[{format_money(calculate_ticket_price(category, False))}]"
+        # Every card gets a note so all four are the same height
+        if details["free"]:
+            note = "Always free"
+        elif details["discounted"]:
+            note = f"{round(DISCOUNT_RATE * 100)}% off"
+        else:
+            note = "Standard price"
+        tiers.append((details["label"], f"Ages {details['ages']}", price_text, note))
+    return tiers
 
-def money_row(label, amount_text, big=False, red=False):
+def money_row(label, amount_text, big=False, highlight=False):
     """One row: label on the left, amount right-aligned on the right."""
-    # No built-in right-align in Streamlit, so use bit of HTML
-    left, right = st.columns([4, 1])
-    size = "1.4rem" if big else "1rem"
-    weight = "700" if big else "400"
-    colour = "#FF4B4B" if red else "inherit"
-    left.markdown(
-        f"<div style='font-size:{size};font-weight:{weight}'>{label}</div>",
-        unsafe_allow_html=True,
-    )
-    right.markdown(
-        f"<div style='text-align:right;font-size:{size};font-weight:{weight};"
-        f"color:{colour}'>{amount_text}</div>",
-        unsafe_allow_html=True,
-    )
+    left, right = st.columns([4, 1], vertical_alignment="center")
+    # Escape $ so Streamlit doesn't read "$...$" as LaTeX maths
+    label = label.replace("$", "\\$")
+    amount = amount_text.replace("$", "\\$")
+    if highlight:
+        amount = f":primary[{amount}]"  # theme orange
+    # Big rows (totals) use a level-3 heading; normal rows are plain text
+    prefix = "### " if big else ""
+    left.markdown(f"{prefix}{label}", anchors=False)
+    right.markdown(f"{prefix}{amount}", text_alignment="right", anchors=False)
 
 def detail_row(label, value):
     """Grey label + value, used on the confirmation and retrieve cards."""
@@ -99,7 +103,7 @@ def detail_row(label, value):
 def show_order_lines(order):
     """Line items, surcharge and total. Used on screens 1 and 2."""
     for line in order["lines"]:
-        text = f"{line['quantity']} × {line['label']}"
+        text = f"{line['quantity']}x {line['label']}"
         if line["discounted"]:
             text += f" ({round(DISCOUNT_RATE * 100)}% off)"
         amount = "Free" if line["unit_price"] == 0 else format_money(line["subtotal"])
@@ -118,7 +122,7 @@ def show_order_lines(order):
         )
 
     st.divider()
-    money_row("Total", format_money(order["total"]), big=True, red=True)
+    money_row("Total", format_money(order["total"]), big=True, highlight=True)
 
 def show_ticket_card(ticket_id):
     """Big red ticket ID header shared by screens 3 and 4."""
@@ -128,19 +132,34 @@ def show_ticket_card(ticket_id):
 
 # Screen 1: select tickets
 def show_select_screen():
-    st.title("Theme Park Tickets")
-    st.caption("Step 1 of 3: Choose your tickets")
+    # Banner: text on the left, mascot on the right
+    col1, col2 = st.columns([3, 1], vertical_alignment="bottom")
+    with col1:
+        st.caption("Step 1 of 3 · Choose your tickets")
+        st.title("Claim your Burger Pass", anchor=False)
+        st.write(
+            "Pick a date, round up your crew and storm the park. "
+            "Weekend and public-holiday prices are applied automatically."
+        )
+    with col2:
+        st.image("assets/mascot.png", width=110)
 
-    # Price table built from config (price change = no edit here)
-    table = "| Category | Age | Price |\n|---|---|---|\n"
-    for category, details in CATEGORIES.items():
-        table += f"| {details['label']} | {details['ages']} | {price_label(category)} |\n"
-    st.markdown(table)
+    # Price cards built from config (price change = no edit here)
+    cols = st.columns(4)
+    for col, (name, ages, price_text, note) in zip(cols, price_tiers()):
+        with col:
+            with st.container(border=True):
+                st.caption(ages)
+                st.markdown(f"**{name}**")
+                st.subheader(price_text, anchor=False)
+                if note:
+                    st.caption(note)
 
     # --- Visit date + surcharge notice ---
     # max() so old saved date doesn't break min_value
     seed(DATE_KEY, max(st.session_state.visit_date, date.today()))
-    date_col, notice_col = st.columns(2)
+    # Half-width column: date input, then pricing notice underneath
+    date_col, _ = st.columns(2)
     visit_date = date_col.date_input(
         "Visit date", min_value=date.today(), format="YYYY/MM/DD", key=DATE_KEY
     )
@@ -162,18 +181,18 @@ def show_select_screen():
 
     order = calculate_order(counts, visit_date)
 
-    # Notice goes in column made earlier, now order known
+    # Notice goes under the date input (same column), now order known
     # PH checked first (e.g. Vesak Day on Sunday still shows PH name)
     if order["holiday_name"]:
-        notice_col.info(f"🎉 Public holiday: **{order['holiday_name']}**  \nSurcharge applies")
+        date_col.warning(f"🎉 Public holiday: **{order['holiday_name']}**  \nSurcharge applies")
     elif order["surcharge_day"]:
-        notice_col.info("Weekend surcharge applies")
+        date_col.warning("Weekend surcharge applies")
     else:
-        notice_col.success("Standard pricing applies")
+        date_col.success("Standard pricing applies")
 
     # --- Order summary ---
     with st.container(border=True):
-        st.subheader("Order summary")
+        st.subheader("Your order", anchor=False)
         if order["total_tickets"] == 0:
             st.write("No tickets selected yet.")
         else:
@@ -190,7 +209,7 @@ def show_select_screen():
 
 # Screen 2: checkout
 def show_checkout_screen():
-    st.title("Theme Park Tickets")
+    st.title("Theme Park Tickets", anchor=False)
     st.caption("Step 2 of 3: Checkout")
 
     counts = st.session_state.counts
@@ -258,7 +277,7 @@ def show_confirmation_screen():
         go_to("select")
         return
 
-    st.title("Theme Park Tickets")
+    st.title("Theme Park Tickets", anchor=False)
     st.caption("Step 3 of 3: Confirmation")
     st.success("Booking confirmed!")
 
@@ -278,7 +297,7 @@ def show_confirmation_screen():
 
 # Screen 4: retrieve ticket
 def show_retrieve_screen():
-    st.title("Retrieve your ticket")
+    st.title("Retrieve your ticket", anchor=False)
     st.caption("Find an existing booking")
 
     contact_col, id_col = st.columns(2)
@@ -306,9 +325,13 @@ BOOKING_SCREENS = {
 }
 
 def main():
-    st.set_page_config(page_title="Theme Park Tickets", page_icon="🎢")
+    st.set_page_config(
+        page_title="Epik King Monster Burger Park", page_icon="assets/mascot.png", layout="wide"
+    )
+    st.logo("assets/mascot.png")
     init_state()
 
+    st.sidebar.markdown("## EPIK KING\n**MONSTER BURGER PARK**")
     st.sidebar.caption("Navigation")
     page = st.sidebar.radio(
         "Navigation", ["Book Tickets", "Retrieve Ticket"], label_visibility="collapsed"

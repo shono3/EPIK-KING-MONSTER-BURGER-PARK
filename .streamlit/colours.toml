@@ -1,0 +1,7 @@
+[theme]
+base = "dark"
+primaryColor = "#D9822B"              # bun orange: buttons, selected radio, highlights
+backgroundColor = "#0E0907"           # black page
+secondaryBackgroundColor = "#1E120B"  # dark brown: inputs, sidebar, containers
+textColor = "#F7EBDD"                 # cream text
+borderColor = "#3A2010"               # warm brown: card, container and input borders
