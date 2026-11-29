@@ -5,6 +5,9 @@
 BASE_PRICE = 40.00 # full adult price
 DISCOUNT_RATE = 0.20 # 20% off for children and seniors
 SURCHARGE = 5.00 # flat per PAYING ticket on weekends / PH
+FAMILY_DISCOUNT_RATE = 0.15 # 15% off each full set of 2 adults + 2 children
+FAMILY_SET_ADULTS = 2 # adults needed per Family Bundle set
+FAMILY_SET_CHILDREN = 2 # children (5-11) needed per Family Bundle set
 
 # Age cut-offs
 TODDLER_MAX_AGE = 4 # age 0-4 free

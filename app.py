@@ -2,7 +2,14 @@ from datetime import date, datetime
 
 import streamlit as st
 
-from config import CATEGORIES, DISCOUNT_RATE, MAX_PER_CATEGORY
+from config import (
+    CATEGORIES,
+    DISCOUNT_RATE,
+    FAMILY_DISCOUNT_RATE,
+    FAMILY_SET_ADULTS,
+    FAMILY_SET_CHILDREN,
+    MAX_PER_CATEGORY,
+)
 from logic import (
     calculate_order,
     calculate_ticket_price,
@@ -121,8 +128,41 @@ def show_order_lines(order):
             format_money(order["surcharge_total"]),
         )
 
+    if order["family_discount"] > 0:
+        sets = order["family_sets"]
+        money_row(
+            f"Family Bundle ({sets} set{'s' if sets != 1 else ''}, "
+            f"{round(FAMILY_DISCOUNT_RATE * 100)}% off)",
+            f":green[-{format_money(order['family_discount'])}]",
+        )
+
     st.divider()
     money_row("Total", format_money(order["total"]), big=True, highlight=True)
+
+def show_family_bundle_status(counts, order):
+    """Success box when the bundle applies, or a hint saying what's missing."""
+    adults, children = counts["adult"], counts["child"]
+    if order["family_sets"] > 0:
+        sets = order["family_sets"]
+        st.success(
+            f"Family Bundle applied: {sets} set{'s' if sets != 1 else ''}, "
+            f"you save {format_money(order['family_discount'])}".replace("$", "\\$")
+        )
+    elif adults > 0 or children > 0:
+        # How many more of each are needed for the first complete set
+        missing = []
+        adults_needed = max(0, FAMILY_SET_ADULTS - adults)
+        children_needed = max(0, FAMILY_SET_CHILDREN - children)
+        if adults_needed:
+            missing.append(f"{adults_needed} more Adult{'s' if adults_needed != 1 else ''}")
+        if children_needed:
+            missing.append(
+                f"{children_needed} more {'Children' if children_needed != 1 else 'Child'}"
+            )
+        st.info(
+            f"Add {' and '.join(missing)} to unlock the Family Bundle "
+            f"({round(FAMILY_DISCOUNT_RATE * 100)}% off)."
+        )
 
 def show_ticket_card(ticket_id):
     """Big red ticket ID header shared by screens 3 and 4."""
@@ -158,12 +198,20 @@ def show_select_screen():
     # --- Visit date + surcharge notice ---
     # max() so old saved date doesn't break min_value
     seed(DATE_KEY, max(st.session_state.visit_date, date.today()))
-    # Half-width column: date input, then pricing notice underneath
-    date_col, _ = st.columns(2)
-    visit_date = date_col.date_input(
+    # Left: date input, then pricing notice underneath. Right: Family Bundle info
+    col_left, col_right = st.columns(2)
+    visit_date = col_left.date_input(
         "Visit date", min_value=date.today(), format="YYYY/MM/DD", key=DATE_KEY
     )
     st.session_state.visit_date = visit_date
+
+    with col_right:
+        with st.container(border=True, height=170):
+            st.markdown(":orange[**−15%**] **Family Bundle**")
+            st.caption(
+                "Every set of 2 Adults + 2 Children (5–11) gets 15% off those four tickets. "
+                "Toddlers are always free."
+            )
 
     # --- One counter per category ---
     count_cols = st.columns(len(CATEGORIES))
@@ -184,11 +232,14 @@ def show_select_screen():
     # Notice goes under the date input (same column), now order known
     # PH checked first (e.g. Vesak Day on Sunday still shows PH name)
     if order["holiday_name"]:
-        date_col.warning(f"🎉 Public holiday: **{order['holiday_name']}**  \nSurcharge applies")
+        col_left.warning(f"🎉 Public holiday: **{order['holiday_name']}**  \nSurcharge applies")
     elif order["surcharge_day"]:
-        date_col.warning("Weekend surcharge applies")
+        col_left.warning("Weekend surcharge applies")
     else:
-        date_col.success("Standard pricing applies")
+        col_left.success("Standard pricing applies")
+
+    # --- Family Bundle status (applied / how many more needed) ---
+    show_family_bundle_status(counts, order)
 
     # --- Order summary ---
     with st.container(border=True):

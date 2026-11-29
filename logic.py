@@ -81,13 +81,34 @@ def calculate_ticket_price(category, surcharge_day):
     # Round to avoid float errors (e.g. 37.000000000004)
     return round(price, 2)
 
+def calculate_family_discount(adults, children):
+    """Family Bundle: 15% off every complete set of 2 adults + 2 children.
+
+    Returns (family_sets, discount). Only the four tickets in each set are
+    discounted; extra adults/children pay full price. The discount is taken
+    off base prices only, so weekend/PH surcharges are unchanged.
+    """
+    # A set needs 2 adults AND 2 children, so the scarcer group limits it
+    # e.g. 5 adults + 2 children -> min(2, 1) = 1 set
+    family_sets = min(adults // FAMILY_SET_ADULTS, children // FAMILY_SET_CHILDREN)
+
+    # Base price of one set (no surcharge): 2 x $40 adult + 2 x $32 child = $144
+    set_price = (
+        FAMILY_SET_ADULTS * calculate_ticket_price("adult", False)
+        + FAMILY_SET_CHILDREN * calculate_ticket_price("child", False)
+    )
+
+    # 15% off each complete set, rounded to cents
+    discount = round(family_sets * set_price * FAMILY_DISCOUNT_RATE, 2)
+    return family_sets, discount
+
 
 def calculate_order(counts, visit_date):
     """Build the line-item breakdown and total for an order.
 
     counts: {category: number of tickets}, e.g. {"adult": 2, "child": 1, ...}
     Returns a dict with: lines, surcharge_day, holiday_name, surcharge_qty,
-    surcharge_total, total_tickets and total.
+    surcharge_total, total_tickets, family_sets, family_discount and total.
     """
     surcharge_day = is_surcharge_day(visit_date)
 
@@ -126,6 +147,12 @@ def calculate_order(counts, visit_date):
         surcharge_total = round(paying_tickets * SURCHARGE, 2)
     total = round(total + surcharge_total, 2)
 
+    # Family Bundle comes off the total (surcharge already added, unchanged)
+    family_sets, family_discount = calculate_family_discount(
+        counts.get("adult", 0), counts.get("child", 0)
+    )
+    total = round(total - family_discount, 2)
+
     return {
         "lines": lines,
         "surcharge_day": surcharge_day,
@@ -134,6 +161,8 @@ def calculate_order(counts, visit_date):
         "surcharge_qty": paying_tickets if surcharge_day else 0,
         "surcharge_total": surcharge_total,
         "total_tickets": total_tickets,
+        "family_sets": family_sets,
+        "family_discount": family_discount,
         "total": total,
     }
 
