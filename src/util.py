@@ -1,3 +1,8 @@
+# SC01 Team 1-11
+# Xavier Ang, 1010545
+# Sean Chew, 1011739
+# Justen Ong, 1011501
+
 import json
 import re
 import random

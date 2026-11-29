@@ -1,6 +1,11 @@
+# SC01 Team 1-11
+# Xavier Ang, 1010545
+# Sean Chew, 1011739
+# Justen Ong, 1011501
+
 from config import *
 from util import *
-from datetime import datetime
+from datetime import datetime, date
 import streamlit as st
 
 session = st.session_state
@@ -36,8 +41,7 @@ def create_ticket_price_table():
 def create_date_input():
     c = st.container(height='content', width='content')
 
-    visit_date = c.date_input('When are you visiting?', key='visit_date')
-    ph = get_ph(visit_date)
+    visit_date = c.date_input('When are you visiting?', key='visit_date', min_value=date.today(), max_value=date(2027, 12, 31))    ph = get_ph(visit_date)
     weekend = is_weekend(visit_date)
     # reason = visit_date.strftime('%A, %d %B %Y')
     session['surcharge'] = False

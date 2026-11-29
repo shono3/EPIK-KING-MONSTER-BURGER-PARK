@@ -1,3 +1,8 @@
+# SC01 Team 1-11
+# Xavier Ang, 1010545
+# Sean Chew, 1011739
+# Justen Ong, 1011501
+
 from config import *
 from util import *
 from datetime import datetime
@@ -62,8 +67,8 @@ def create_retrieve_section(ticket_id=None):
                 value=session['retrieve_ticket_id'],
                 label_visibility='collapsed',
                 placeholder='ABC123',
-                on_change=sync_field('_retrieve_ticket_id', 'retrieve_ticket_id', format_input))
-
+                on_change=sync_field,
+                args=('_retrieve_ticket_id', 'retrieve_ticket_id', format_input))
             st.html('''<style>
                 .st-key-retrieve_ticket_id input {
                     font-family: monospace;
@@ -83,8 +88,8 @@ def create_retrieve_section(ticket_id=None):
                 value=session['retrieve_email'],
                 label_visibility='collapsed',
                 placeholder='name@example.com',
-                on_change=sync_field('_retrieve_email', 'retrieve_email', format_input))
-
+                on_change=sync_field,
+                args=('_retrieve_email', 'retrieve_email', format_input))
     def on_search():
         bookings = load_bookings()
         bookings_found = {}
