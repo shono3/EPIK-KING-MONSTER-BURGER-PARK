@@ -10,6 +10,7 @@ import streamlit as st
 
 session = st.session_state
 
+# helper function to create session data if it doesn't exist
 def create_key(key, val):
     if key not in session:
         session[key] = val
@@ -22,6 +23,7 @@ def init_state():
 
     create_key('contact.errors', {})
 
+# E.g. 0-4, 60+
 def create_age_interval_str(age_interval):
     age_min, age_max = age_interval
 
@@ -31,6 +33,8 @@ def create_age_interval_str(age_interval):
         return f'{age_min}-{age_max}'
 
 def create_ticket_price_table():
+    # | Header | Header | Header |
+    # | --- | --- | --- |
     table = '| Category | Age | Price |\n|---|---|---|\n'
     for k, v in ticket_prices.items():
         price_str = 'Free' if v == 0 else f'${v}'
@@ -67,10 +71,15 @@ def create_ticket_inputs():
     # Create headers
     headers = ['Category', 'Age', 'Price', 'Quantity', 'Subtotal']
     header_cols = container.columns(col_widths, vertical_alignment='center')
+
+    # zip(1, 2): {'a': 1, 'b': 2, 'c': 3}
+    # 1: ['a', 'b', 'c']
+    # 2: [1, 2, 3]
+    # Create Header
     for header, col in zip(headers, header_cols):
         col.markdown(f'**{header}**')
 
-    # Create inputs
+    # Create rows of inputs
     for k, v in age_group.items():
         c = container.container(height='content')
 
@@ -135,23 +144,22 @@ def create_order_summary():
     session['total_price'] = total_price
 
     # Surcharge subtotals
-    if apply_surcharge and total_count > 0:
+    toddler_count = session[f'count.{TODDLER}']
+    if apply_surcharge and (total_count - toddler_count) > 0:
         with container.container(horizontal=True, horizontal_alignment='distribute'):
-            toddler_count = session[f'count.{TODDLER}']
             st.text(f'Surcharge ({total_count - toddler_count} × ${SURCHARGE})')
             st.text(f'${(total_count - toddler_count) * SURCHARGE}')
 
     container.divider()
     with container.container(horizontal=True, horizontal_alignment='distribute'):
         st.markdown('#### Total')
-        st.markdown(
-            f'<div style="text-align:right;font-size:1.4rem;font-weight:600;">${total_price}</div>',
-            unsafe_allow_html=True,
-        )
+        st.html(f'<div style="text-align:right;font-size:1.4rem;font-weight:600;">${total_price}</div>')
 
 def create_contact_inputs():
     # Returns an on_change function that can be passed to Streamlit's input functions
     # Marks inputs as touched so validation errors only show after interaction
+    # Actually we realised we can use the 'args' parameter in input to pass arguments
+    # instead of composing the function like this
     def on_change_fn(key, clean=None):
         def on_change():
             session[f'contact.{key}.touched'] = True
@@ -202,6 +210,7 @@ def validate_contact(key=None):
 
     # Only check the specified key. If key is None, check all keys
     # This ensures more granularity and one input's validation not affecting the other
+    # Can optimise further by doing one session update instead of three
     if key is None or key == 'name':
         err = 'Please enter your full name'
         errors['name'] = None if name != '' else err
@@ -263,3 +272,4 @@ def create_cart_page():
     create_book_button()
 
 create_cart_page()
+

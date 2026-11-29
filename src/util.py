@@ -32,6 +32,7 @@ def normalise_phone(phone):
     # Remove spaces and dashes
     return phone.replace(' ', '').replace('-', '')
 
+# Checks if email is in the form of name@example.com
 def is_valid_email(email):
     pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
     return re.match(pattern, email) is not None

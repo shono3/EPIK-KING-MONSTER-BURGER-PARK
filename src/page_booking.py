@@ -10,18 +10,20 @@ import streamlit as st
 
 session = st.session_state
 
+# Sync fields so that they persist across pages
+# Because keys attached to widgets are dropped when we navigate away
 def sync_field(widget_key, saved_key, transform=None):
     if widget_key in session:
         if transform:
-            session[saved_key] = transform(session[widget_key])
-        else:
-            session[saved_key] = session[widget_key]
+            session[widget_key] = transform(session[widget_key])
+        session[saved_key] = session[widget_key]
 
 def create_key(key, val):
     if key not in session:
         session[key] = val
 
 def init_state():
+    create_key('search_clicked', False)
     create_key('retrieval_method', 'Ticket ID')
     create_key('retrieval_ticket_id', '')
     create_key('retrieval_email', '')
@@ -36,9 +38,10 @@ def reset_booking():
 
     st.switch_page('page_cart.py')
 
-def create_retrieve_section(ticket_id=None):
+def create_retrieve_section():
     c = st.grid(wrap=True, vertical_alignment='bottom', gap='xxsmall')
 
+    # Dropdown to select retrieval method
     with c.container(width='content'):
         retrieval_options = ['Ticket ID', 'Email']
         current_index = retrieval_options.index(session['retrieval_method'])
@@ -52,6 +55,7 @@ def create_retrieve_section(ticket_id=None):
 
     retrieval_method = session['retrieval_method']
 
+    # Value to use for retrieval
     with c.container(width='content'):
         if retrieval_method == 'Ticket ID':
             if 'retrieve_ticket_id' not in session:
@@ -103,6 +107,7 @@ def create_retrieve_section(ticket_id=None):
         elif method == 'Email':
             bookings_found = {k: v for k, v in bookings.items() if v['email'] == session['retrieve_email']}
 
+        session['search_clicked'] = True
         session['bookings_found'] = bookings_found
 
     c.button('Search', icon=':material/search:', type='primary', on_click=on_search)
@@ -149,25 +154,26 @@ def create_details_section(ticket_id, booking):
         with container.container(horizontal_alignment='right'):
             st.badge('Surcharge applied for this date', color='blue')
 
-def create_booking_page():
-    init_state()
-    ticket_id = session.get('ticket_id')
-
-    if session.get('just_booked'):
-        st.success('Your booking is confirmed!', icon='🎉')
-        session.just_booked = False
-        st.markdown('Please keep your ticket ID. You will need it (with your email) to retrieve your tickets later.')
-
-    create_retrieve_section(ticket_id)
-
+def create_bookings_found_section():
     bookings_found = session.get('bookings_found', {})
     if len(bookings_found) > 0:
         st.markdown(f'## Bookings')
         st.toggle('Expand all', key='retrieve_expanded')
         for tid, booking in bookings_found.items():
             create_details_section(tid, booking)
-    else:
+    elif session['search_clicked']:
         st.warning('No bookings found')
+
+def create_booking_page():
+    init_state()
+
+    if session.get('just_booked'):
+        st.success('Your booking is confirmed!', icon='🎉')
+        session.just_booked = False
+        st.markdown('Please keep your ticket ID. You will need it (with your email) to retrieve your tickets later.')
+
+    create_retrieve_section()
+    create_bookings_found_section()
 
     st.space()
     st.button('Make another booking', on_click=reset_booking, type='primary')
