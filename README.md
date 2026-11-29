@@ -44,3 +44,14 @@ Open daily, including weekends and public holidays. Children under 5 enter **fre
 # [Book your tickets @BURGERPARKS.SHONO.NET](https://burgerparks.shono.net)
 
 **Long live EPIK. Long live BURGER.** 👑
+
+## Technical documentation
+
+Initialise and run project:
+```
+python3 -m venv .venv
+source .venv/bin/activate
+pip install .
+streamlit run src/app.py
+```
+
